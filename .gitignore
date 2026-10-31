@@ -1,0 +1,29 @@
+# Python cache
+__pycache__/
+*.pyc
+
+# Virtual environments
+venv/
+.venv/
+
+# Jupyter checkpoints
+.ipynb_checkpoints/
+
+# Local environment and secrets
+.env
+.streamlit/secrets.toml
+
+# Backup files
+*backup*
+*.bak
+
+# Operating system
+.DS_Store
+Thumbs.db
+
+# Large training datasets
+Fake.csv
+True.csv
+
+# Backup application
+app_backup.py.py
