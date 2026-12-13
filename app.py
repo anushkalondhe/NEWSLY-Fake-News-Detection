@@ -1,3 +1,4 @@
+import string
 import streamlit as st
 import pickle
 import re
@@ -44,14 +45,12 @@ except Exception as e:
 
 def clean_text(text):
     text = text.lower()
-    text = re.sub(r"https?://\S+|www\.\S+", "", text)
+    text = re.sub(r"http\S+", "", text)
     text = re.sub(r"\d+", "", text)
-    text = re.sub(r"[^\w\s]", "", text)
-    text = re.sub(r"\s+", " ", text).strip()
-
+    text = text.translate(
+        str.maketrans("", "", string.punctuation)
+    )
     return text
-
-
 # --------------------------------------------------
 # SESSION STATE
 # --------------------------------------------------
@@ -62,15 +61,25 @@ if "news_input" not in st.session_state:
 if "prediction" not in st.session_state:
     st.session_state.prediction = None
 
+if "decision_score" not in st.session_state:
+    st.session_state.decision_score = None
+
+if "recognized_features" not in st.session_state:
+    st.session_state.recognized_features = None
+
 
 def clear_input():
     st.session_state.news_input = ""
     st.session_state.prediction = None
+    st.session_state.decision_score = None
+    st.session_state.recognized_features = None
 
 
 def load_sample(sample):
     st.session_state.news_input = sample
     st.session_state.prediction = None
+    st.session_state.decision_score = None
+    st.session_state.recognized_features = None
 
 
 # --------------------------------------------------
@@ -244,7 +253,19 @@ footer {
     padding: 25px 0 5px 0;
 }
 
-</style>
+
+/* Model diagnostics - improve metric visibility */
+[data-testid="stMetricLabel"],
+[data-testid="stMetricLabel"] p {
+    color: #68778d !important;
+}
+
+[data-testid="stMetricValue"],
+[data-testid="stMetricValue"] div {
+    color: #172b4d !important;
+    font-weight: 800 !important;
+}
+\n</style>
 """, unsafe_allow_html=True)
 
 
@@ -304,10 +325,12 @@ The announcement has not been officially verified.
 """
 
 sample_real = """
-The Reserve Bank of India announced a monetary policy decision
-following its scheduled meeting. The central bank reviewed
-economic conditions, inflation trends and growth projections
-before communicating its policy stance.
+The Reserve Bank of India announced new banking regulations.
+Officials said the measures aim to improve financial stability,
+strengthen financial institutions, protect depositors and support
+economic growth. The central bank stated that the changes will
+help maintain transparency and improve the country's financial
+system.
 """
 
 st.markdown("**Try a sample article**")
@@ -391,8 +414,11 @@ if predict_clicked:
             transformed_news = tfidf.transform([cleaned_news])
 
             prediction = svm.predict(transformed_news)[0]
+            decision_score = svm.decision_function(transformed_news)[0]
 
             st.session_state.prediction = prediction
+            st.session_state.decision_score = float(decision_score)
+            st.session_state.recognized_features = int(transformed_news.nnz)
 
 
 # --------------------------------------------------
@@ -452,6 +478,29 @@ if st.session_state.prediction is not None:
 
 
 # --------------------------------------------------
+# MODEL DIAGNOSTICS
+if st.session_state.prediction is not None:
+    st.markdown("### Model Diagnostics")
+
+    col1, col2 = st.columns(2)
+
+    col1.metric(
+        "SVM Decision Score",
+        f"{st.session_state.decision_score:+.4f}"
+    )
+
+    col2.metric(
+        "Recognized Features",
+        st.session_state.recognized_features
+    )
+
+    st.caption(
+        "Positive score indicates REAL (class 1); "
+        "negative score indicates FAKE (class 0). "
+        "This score is not a probability or confidence percentage."
+    )
+
+
 # HOW IT WORKS
 # --------------------------------------------------
 
